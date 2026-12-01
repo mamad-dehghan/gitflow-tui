@@ -1,0 +1,43 @@
+{
+  "name": "gitflow-tui",
+  "version": "0.1.0",
+  "description": "Standalone Git Flow TUI and CLI",
+  "author": "Mamad Dehghan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mamad-dehghan/gitflow-tui.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mamad-dehghan/gitflow-tui/issues"
+  },
+  "homepage": "https://github.com/mamad-dehghan/gitflow-tui#readme",
+  "type": "module",
+  "bin": {
+    "gitflow-tui": "./src/cli.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test test/core.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "git",
+    "gitflow",
+    "git-flow",
+    "tui",
+    "terminal",
+    "cli",
+    "release-management",
+    "changelog"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "jsonc-parser": "^3.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

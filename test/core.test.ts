@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import {
+  createTag,
+  deleteFlow,
+  deleteRemoteTag,
+  deleteTag,
+  finishFlow,
+  listBranches,
+  listTags,
+  openRepo,
+  publishFlow,
+  pushTag,
+  scanRepos,
+  startFlow,
+  trackFlow,
+} from '../src/core.ts';
+import { installZed } from '../src/zed.ts';
+import { composeFrame } from '../src/tui.ts';
+import { commitAll, flowRepo, git, remote, tempDir, write } from './helpers.ts';
+
+test('openRepo rejects a directory that is not a Git repository', async () => {
+  await assert.rejects(() => openRepo(tempDir()), /Not a Git repository/);
+});
+
+test('init creates master/develop and feature start/finish works', async () => {
+  const dir = flowRepo();
+  let current = await openRepo(dir);
+  assert.equal(current.initialized, true);
+  assert.equal(current.flow?.master, 'master');
+  assert.equal(current.flow?.develop, 'develop');
+  assert.deepEqual(
+    (await listBranches(current)).filter((b) => b.type === 'root').map((b) => b.name).sort(),
+    ['develop', 'master'],
+  );
+
+  await startFlow(current, 'feature', 'one');
+  assert.equal(git(dir, 'branch', '--show-current').trim(), 'feature/one');
+  write(dir, 'file.txt', 'work\n');
+  commitAll(dir, 'feature work');
+
+  current = await openRepo(dir);
+  await finishFlow(current, 'feature', 'feature/one');
+  assert.equal(git(dir, 'branch', '--show-current').trim(), 'develop');
+  assert.equal(git(dir, 'branch', '--list', 'feature/one').trim(), '');
+  assert.match(git(dir, 'log', '--oneline', 'develop'), /feature work/);
+});
+
+test('release start bumps package.json and finish tags plus updates changelog', async () => {
+  const dir = flowRepo();
+  write(dir, 'package.json', JSON.stringify({ name: 'demo', version: '0.1.0' }, null, 2) + '\n');
+  write(dir, 'CHANGELOG.md', '# Changelog\n\n## [Unreleased] - yyyy-mm-dd\n\n- things\n');
+  commitAll(dir, 'add metadata');
+
+  let current = await openRepo(dir);
+  await startFlow(current, 'release', '1.0.0');
+  assert.equal((JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as { version: string }).version, '1.0.0');
+  assert.match(git(dir, 'log', '--oneline', '-1'), /Version bump to 1.0.0/);
+
+  current = await openRepo(dir);
+  await finishFlow(current, 'release', 'release/1.0.0', { message: 'Release 1.0.0', tagName: '1.0.0' });
+  assert.equal(git(dir, 'tag', '--list', '1.0.0').trim(), '1.0.0');
+  assert.match(readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'), /## \[1\.0\.0\] - \d{4}-\d{2}-\d{2}/);
+  assert.equal(git(dir, 'branch', '--list', 'release/1.0.0').trim(), '');
+  assert.equal(git(dir, 'branch', '--show-current').trim(), 'develop');
+});
+
+test('tags can be pushed and deleted locally and remotely', async () => {
+  const dir = flowRepo();
+  const bare = remote(dir);
+  const current = await openRepo(dir);
+
+  await createTag(current, 'v1.0.0', 'first release');
+  await pushTag(current, 'v1.0.0');
+  const tags = await listTags(current, { remote: true });
+  assert.equal(tags.find((tag) => tag.name === 'v1.0.0')?.remote, true);
+
+  await deleteTag(current, 'v1.0.0', true);
+  assert.equal(git(dir, 'tag', '--list').trim(), '');
+  const remoteTags = git(bare, 'for-each-ref', '--format=%(refname:short)', 'refs/tags').trim();
+  assert.equal(remoteTags, '');
+
+  await createTag(current, 'v2.0.0', 'second');
+  await pushTag(current, 'v2.0.0');
+  await deleteRemoteTag(current, 'v2.0.0');
+  assert.equal(git(bare, 'for-each-ref', '--format=%(refname:short)', 'refs/tags').trim(), '');
+});
+
+test('publish and track a feature branch against a remote', async () => {
+  const dir = flowRepo();
+  remote(dir);
+  let current = await openRepo(dir);
+  await startFlow(current, 'feature', 'pub');
+  await publishFlow(current, 'feature', 'feature/pub');
+
+  current = await openRepo(dir);
+  git(dir, 'checkout', '-q', 'develop');
+  git(dir, 'branch', '-D', 'feature/pub');
+  await trackFlow(current, 'feature', 'feature/pub');
+  assert.equal(git(dir, 'branch', '--list', 'feature/pub').trim(), '* feature/pub');
+});
+
+test('support branches can start from a tag and be deleted by short name', async () => {
+  const dir = flowRepo();
+  const current = await openRepo(dir);
+  await createTag(current, '1.0.0', 'base');
+  await startFlow(current, 'support', '6.0', { base: '1.0.0' });
+  assert.equal(git(dir, 'branch', '--list', 'support/6.0').trim(), '* support/6.0');
+  await deleteFlow(await openRepo(dir), 'support', '6.0', { force: true });
+  assert.equal(git(dir, 'branch', '--list', 'support/6.0').trim(), '');
+  assert.equal(git(dir, 'branch', '--show-current').trim(), 'develop');
+});
+
+test('scanRepos finds nested repositories', async () => {
+  const root = tempDir();
+  const a = path.join(root, 'a');
+  const b = path.join(root, 'b', 'c');
+  mkdirSync(a, { recursive: true });
+  mkdirSync(b, { recursive: true });
+  git(a, 'init', '-q');
+  git(b, 'init', '-q');
+  const found = scanRepos(root);
+  assert.ok(found.includes(a));
+  assert.ok(found.includes(b));
+});
+
+test('install-zed preserves JSONC comments and is idempotent', async () => {
+  const zed = tempDir();
+  writeFileSync(
+    path.join(zed, 'settings.json'),
+    '// Zed settings\n{\n  // tasks\n  "tasks": {\n    "enabled": false,\n  },\n  "theme": "One Dark",\n}\n',
+  );
+  writeFileSync(
+    path.join(zed, 'keymap.json'),
+    '// keymap\n[\n  {\n    "context": "Workspace",\n    "bindings": {\n      // "ctrl-s": "workspace::SaveAll"\n    },\n  },\n]\n',
+  );
+
+  const first = await installZed({ zedDir: zed, cliPath: path.resolve('src/cli.ts') });
+  assert.match(first, /updated/);
+  const settings = readFileSync(path.join(zed, 'settings.json'), 'utf8');
+  assert.match(settings, /\/\/ Zed settings/);
+  assert.match(settings, /"enabled": true/);
+  assert.match(readFileSync(path.join(zed, 'keymap.json'), 'utf8'), /"shift-alt-d"/);
+  assert.match(readFileSync(path.join(zed, 'tasks.json'), 'utf8'), /"label": "Git Flow"/);
+  assert.ok(readdirSync(zed).some((file) => file.includes('.bak-')));
+
+  const second = await installZed({ zedDir: zed, cliPath: path.resolve('src/cli.ts') });
+  assert.match(second, /nothing to change|skip/);
+});
+
+test('composeFrame fills the terminal exactly', () => {
+  const lines = composeFrame('\u001b[1mheader\u001b[0m', ['a', 'b'], ['f1', 'f2'], 'log', 40, 8);
+  assert.equal(lines.length, 8);
+  for (const line of lines) {
+    assert.equal(line.replace(/\u001b\[[0-9;]*[A-Za-z]/g, '').length, 40);
+  }
+  assert.match(lines[0], /header/);
+  assert.match(lines[7], /log/);
+});
