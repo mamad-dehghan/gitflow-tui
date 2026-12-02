@@ -13,7 +13,7 @@
   "homepage": "https://github.com/mamad-dehghan/gitflow-tui#readme",
   "type": "module",
   "bin": {
-    "gitflow-tui": "./dist/cli.js"
+    "gitflow-tui": "dist/cli.js"
   },
   "files": [
     "dist"
