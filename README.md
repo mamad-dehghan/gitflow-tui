@@ -1,5 +1,7 @@
 # Git Flow TUI
 
+[![npm version](https://img.shields.io/npm/v/gitflow-tui.svg)](https://www.npmjs.com/package/gitflow-tui)
+
 A standalone terminal UI and CLI for the Git Flow workflow.
 
 It manages feature, bugfix, release, hotfix, and support branches; tags and versions;
@@ -206,14 +208,17 @@ If `Shift+Alt+D` does nothing, run `task: spawn` from the command palette and ch
 
 ```sh
 npm install
+npm run build
 npm test
 npm run typecheck
 npm link
 ```
 
-The code is plain TypeScript run directly by Node's type stripping; there is no build
-step. `src/core.ts` wraps git and git-flow, `src/tui.ts` is the terminal UI,
-`src/zed.ts` edits Zed config, and `src/cli.ts` is the entry point.
+The source is TypeScript in `src/`. `npm run build` compiles it to `dist/`, and the
+published `gitflow-tui` binary runs from `dist/`. Tests run the TypeScript source
+directly with Node's type stripping. `src/core.ts` wraps git and git-flow,
+`src/tui.ts` is the terminal UI, `src/zed.ts` edits Zed config, and `src/cli.ts` is the
+entry point.
 
 ## License
 

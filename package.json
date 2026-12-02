@@ -13,12 +13,18 @@
   "homepage": "https://github.com/mamad-dehghan/gitflow-tui#readme",
   "type": "module",
   "bin": {
-    "gitflow-tui": "./src/cli.ts"
+    "gitflow-tui": "./dist/cli.js"
   },
+  "files": [
+    "dist"
+  ],
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm run typecheck && npm test",
     "test": "node --test test/core.test.ts",
     "typecheck": "tsc --noEmit"
   },
@@ -33,6 +39,9 @@
     "changelog"
   ],
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
     "jsonc-parser": "^3.3.1"
   },
