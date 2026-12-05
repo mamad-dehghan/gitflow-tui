@@ -12,6 +12,7 @@ import {
   listTags,
   openRepo,
   publishFlow,
+  pushBranch,
   pushTag,
   scanRepos,
   startFlow,
@@ -100,6 +101,19 @@ test('publish and track a feature branch against a remote', async () => {
   git(dir, 'branch', '-D', 'feature/pub');
   await trackFlow(current, 'feature', 'feature/pub');
   assert.equal(git(dir, 'branch', '--list', 'feature/pub').trim(), '* feature/pub');
+});
+
+test('pushBranch updates an already published branch on the remote', async () => {
+  const dir = flowRepo();
+  const bare = remote(dir);
+  let current = await openRepo(dir);
+  await startFlow(current, 'feature', 'pub2');
+  await publishFlow(current, 'feature', 'feature/pub2');
+  write(dir, 'file.txt', 'more work\n');
+  commitAll(dir, 'more work');
+  current = await openRepo(dir);
+  await pushBranch(current, 'feature/pub2');
+  assert.match(git(bare, 'log', '--oneline', 'feature/pub2'), /more work/);
 });
 
 test('support branches can start from a tag and be deleted by short name', async () => {

@@ -557,6 +557,13 @@ export async function publishFlow(repo: Repo, type: FlowType, name: string, opts
   if (result.code !== 0) throw flowError(`Could not publish ${name}.`, result, args);
 }
 
+export async function pushBranch(repo: Repo, name: string, opts: FlowOptions = {}): Promise<void> {
+  const remote = defaultRemote(repo);
+  if (!remote) throw new Error('No Git remote is configured.');
+  const result = await runGit(['push', remote, name], { cwd: repo.root, onLine: opts.onLine, debug: opts.debug });
+  if (result.code !== 0) throw flowError(`Could not push ${name}.`, result, ['push', remote, name]);
+}
+
 export async function trackFlow(repo: Repo, type: FlowType, name: string, opts: FlowOptions = {}): Promise<void> {
   const args = [type, 'track', branchName(repo, type, name)];
   const result = await runFlow(args, { cwd: repo.root, onLine: opts.onLine, debug: opts.debug });

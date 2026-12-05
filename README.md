@@ -78,8 +78,8 @@ Release and hotfix finish ask for a tag message.
 ## What it does
 
 - Init Git Flow with defaults, or run `git flow init` interactively
-- Feature, bugfix, release, hotfix: start, finish, checkout, delete, rebase, publish, track
-- Support: start (from a tag), checkout, delete, rebase, publish
+- Feature, bugfix, release, hotfix: start, finish, checkout, delete, rebase, publish, push, track
+- Support: start (from a tag), checkout, delete, rebase, publish, push
 - Root branch checkout and sync
 - Fetch, push all tags, push one tag, delete local/remote tags, create annotated tags
 - Nested branch names (`feature/a/b`) and remote-only branches

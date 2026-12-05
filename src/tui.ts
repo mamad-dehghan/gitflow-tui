@@ -19,6 +19,7 @@ import {
   openRepo,
   publishFlow,
   pushAllTags,
+  pushBranch,
   pushTag,
   readPackageVersion,
   rebaseFlow,
@@ -587,6 +588,9 @@ class App {
           run: () => this.runAction(`Publish ${branch.name}`, () => publishFlow(this.repo, 'support', branch.name, this.flowOptions())),
         });
       }
+      if (branch.local && branch.remote) {
+        items.push({ label: `Push ${branch.name}`, run: () => this.runAction(`Push ${branch.name}`, () => pushBranch(this.repo, branch.name, this.flowOptions())) });
+      }
       items.push({ label: `Delete ${branch.name}`, run: () => this.openDelete(branch) });
     } else {
       items.push({ label: `Checkout ${branch.name}`, run: () => this.doCheckout(branch) });
@@ -600,6 +604,9 @@ class App {
           run: () => this.runAction(`Publish ${branch.name}`, () =>
             publishFlow(this.repo, branch.type as FlowType, branch.name, this.flowOptions())),
         });
+      }
+      if (branch.local && branch.remote) {
+        items.push({ label: `Push ${branch.name}`, run: () => this.runAction(`Push ${branch.name}`, () => pushBranch(this.repo, branch.name, this.flowOptions())) });
       }
       if (!branch.local && branch.remote && ['feature', 'bugfix', 'release'].includes(branch.type)) {
         items.push({
