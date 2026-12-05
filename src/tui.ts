@@ -14,6 +14,7 @@ import {
   fetchAll,
   finishFlow,
   initFlow,
+  isDirty,
   listBranches,
   listTags,
   openRepo,
@@ -25,6 +26,8 @@ import {
   rebaseFlow,
   scanRepos,
   startFlow,
+  stashPop,
+  stashPush,
   syncAll,
   trackFlow,
   type BranchInfo,
@@ -78,6 +81,7 @@ class App {
   private branches: BranchInfo[] = [];
   private tags: TagInfo[] = [];
   private pkgVersion = '';
+  private dirty = false;
   private tagsRemote = false;
   private tab: 'branches' | 'versions' = 'branches';
   private index = -1;
@@ -192,6 +196,7 @@ class App {
     this.branches = await listBranches(this.repo);
     this.tags = await listTags(this.repo, { remote: this.tagsRemote });
     this.pkgVersion = readPackageVersion(this.repo.root);
+    this.dirty = await isDirty(this.repo);
     const selectable = this.selectableItems();
     const previousIndex = selectable.findIndex((item) => item.key === previousKey);
     if (previousIndex >= 0) {
@@ -934,6 +939,10 @@ class App {
     }
     items.push({ label: 'Fetch from remote', run: () => this.runAction('Fetch', () => fetchAll(this.repo, this.flowOptions())) });
     items.push({ label: 'Sync root branches', run: () => this.runAction('Sync root branches', () => syncAll(this.repo, this.flowOptions())) });
+    if (this.dirty) {
+      items.push({ label: 'Stash changes', run: () => this.runAction('Stash changes', () => stashPush(this.repo, this.flowOptions())) });
+    }
+    items.push({ label: 'Pop stash', run: () => this.runAction('Pop stash', () => stashPop(this.repo, this.flowOptions())) });
     items.push({ label: 'Show versions', run: () => this.switchTab('versions') });
     items.push({ label: 'Switch repository', run: () => this.openRepoPicker() });
     items.push({ label: 'Refresh', run: () => this.runAction('Refresh', async () => {}) });
@@ -1060,6 +1069,7 @@ class App {
         : 'git-flow: not initialized';
     let text = ` GIT FLOW  ${name} (${this.repo.currentBranch})  ${flow}`;
     if (this.pkgVersion) text += `  v${this.pkgVersion}`;
+    if (this.dirty) text += '  dirty';
     if (this.busy) text += `  [${SPINNER[this.spinnerIndex]} ${this.busy}]`;
     return this.color ? `${ESC}1m${fit(text, width)}${ESC}0m` : fit(text, width);
   }

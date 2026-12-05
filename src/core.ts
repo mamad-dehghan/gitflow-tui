@@ -382,12 +382,26 @@ export async function validateBranchName(repo: Repo, name: string): Promise<stri
   return clean;
 }
 
-export async function ensureClean(repo: Repo, onLine?: LineHandler): Promise<void> {
+export async function isDirty(repo: Repo, onLine?: LineHandler): Promise<boolean> {
   const result = await runGit(['status', '--porcelain', '--untracked-files=no'], { cwd: repo.root, onLine });
   if (result.code !== 0) throw new GitError('Could not read Git status.', result);
-  if (result.stdout.trim()) {
-    throw new GitError('Working tree is not clean. Commit or stash your changes first.', result);
+  return Boolean(result.stdout.trim());
+}
+
+export async function ensureClean(repo: Repo, onLine?: LineHandler): Promise<void> {
+  if (await isDirty(repo, onLine)) {
+    throw new Error('Working tree is not clean. Commit or stash your changes first.');
   }
+}
+
+export async function stashPush(repo: Repo, opts: FlowOptions = {}): Promise<void> {
+  const result = await runGit(['stash', 'push'], { cwd: repo.root, onLine: opts.onLine, debug: opts.debug });
+  if (result.code !== 0) throw flowError('Could not stash changes.', result, ['stash', 'push']);
+}
+
+export async function stashPop(repo: Repo, opts: FlowOptions = {}): Promise<void> {
+  const result = await runGit(['stash', 'pop'], { cwd: repo.root, onLine: opts.onLine, debug: opts.debug });
+  if (result.code !== 0) throw flowError('Could not pop stash.', result, ['stash', 'pop']);
 }
 
 export type FlowOptions = {

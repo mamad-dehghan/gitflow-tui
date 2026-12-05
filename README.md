@@ -81,6 +81,7 @@ Release and hotfix finish ask for a tag message.
 - Feature, bugfix, release, hotfix: start, finish, checkout, delete, rebase, publish, push, track
 - Support: start (from a tag), checkout, delete, rebase, publish, push
 - Root branch checkout and sync
+- Dirty-tree indicator in the header; stash / pop from the command menu (`/`)
 - Fetch, push all tags, push one tag, delete local/remote tags, create annotated tags
 - Nested branch names (`feature/a/b`) and remote-only branches
 - Multiple repositories in one workspace (`R`)

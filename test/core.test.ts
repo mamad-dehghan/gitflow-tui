@@ -8,6 +8,7 @@ import {
   deleteRemoteTag,
   deleteTag,
   finishFlow,
+  isDirty,
   listBranches,
   listTags,
   openRepo,
@@ -16,6 +17,8 @@ import {
   pushTag,
   scanRepos,
   startFlow,
+  stashPop,
+  stashPush,
   trackFlow,
 } from '../src/core.ts';
 import { installZed } from '../src/zed.ts';
@@ -114,6 +117,25 @@ test('pushBranch updates an already published branch on the remote', async () =>
   current = await openRepo(dir);
   await pushBranch(current, 'feature/pub2');
   assert.match(git(bare, 'log', '--oneline', 'feature/pub2'), /more work/);
+});
+
+test('isDirty detects changes and stash push/pop round-trips them', async () => {
+  const dir = flowRepo();
+  write(dir, 'file.txt', 'initial\n');
+  commitAll(dir, 'add file');
+  const current = await openRepo(dir);
+  assert.equal(await isDirty(current), false);
+
+  write(dir, 'file.txt', 'changed\n');
+  assert.equal(await isDirty(current), true);
+
+  await stashPush(current);
+  assert.equal(await isDirty(current), false);
+  assert.equal(readFileSync(path.join(dir, 'file.txt'), 'utf8').replace(/\r\n/g, '\n'), 'initial\n');
+
+  await stashPop(current);
+  assert.equal(await isDirty(current), true);
+  assert.equal(readFileSync(path.join(dir, 'file.txt'), 'utf8').replace(/\r\n/g, '\n'), 'changed\n');
 });
 
 test('support branches can start from a tag and be deleted by short name', async () => {
