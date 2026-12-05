@@ -9,6 +9,7 @@ import {
   deleteTag,
   finishFlow,
   isDirty,
+  listBranchCommits,
   listBranches,
   listTags,
   openRepo,
@@ -136,6 +137,21 @@ test('isDirty detects changes and stash push/pop round-trips them', async () => 
   await stashPop(current);
   assert.equal(await isDirty(current), true);
   assert.equal(readFileSync(path.join(dir, 'file.txt'), 'utf8').replace(/\r\n/g, '\n'), 'changed\n');
+});
+
+test('listBranchCommits shows commits ahead of the base branch', async () => {
+  const dir = flowRepo();
+  const current = await openRepo(dir);
+  await startFlow(current, 'feature', 'preview');
+  write(dir, 'a.txt', 'a\n');
+  commitAll(dir, 'first change');
+  write(dir, 'b.txt', 'b\n');
+  commitAll(dir, 'second change');
+  const commits = await listBranchCommits(current, 'feature/preview', 'develop');
+  assert.equal(commits.length, 2);
+  assert.match(commits[0], /second change/);
+  assert.match(commits[1], /first change/);
+  assert.deepEqual(await listBranchCommits(current, 'feature/preview', 'feature/preview'), []);
 });
 
 test('support branches can start from a tag and be deleted by short name', async () => {

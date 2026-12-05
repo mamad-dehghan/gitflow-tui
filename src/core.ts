@@ -347,6 +347,12 @@ export async function listTags(
   return tags;
 }
 
+export async function listBranchCommits(repo: Repo, name: string, base: string, limit = 8): Promise<string[]> {
+  const result = await runGit(['log', '--oneline', '-n', String(limit), `${base}..${name}`], { cwd: repo.root });
+  if (result.code !== 0) return [];
+  return result.stdout.split(/\r?\n/).filter(Boolean);
+}
+
 export async function repoStatus(repo: Repo): Promise<{
   repo: Repo;
   branches: BranchInfo[];

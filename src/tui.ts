@@ -15,6 +15,7 @@ import {
   finishFlow,
   initFlow,
   isDirty,
+  listBranchCommits,
   listBranches,
   listTags,
   openRepo,
@@ -82,6 +83,8 @@ class App {
   private tags: TagInfo[] = [];
   private pkgVersion = '';
   private dirty = false;
+  private preview: { name: string; base: string; lines: string[] } | null = null;
+  private previewFor = '';
   private tagsRemote = false;
   private tab: 'branches' | 'versions' = 'branches';
   private index = -1;
@@ -197,6 +200,8 @@ class App {
     this.tags = await listTags(this.repo, { remote: this.tagsRemote });
     this.pkgVersion = readPackageVersion(this.repo.root);
     this.dirty = await isDirty(this.repo);
+    this.previewFor = '';
+    this.preview = null;
     const selectable = this.selectableItems();
     const previousIndex = selectable.findIndex((item) => item.key === previousKey);
     if (previousIndex >= 0) {
@@ -1050,6 +1055,7 @@ class App {
 
   private render(): void {
     if (!this.repo) return;
+    this.ensurePreview();
     const width = Math.max(40, process.stdout.columns || 100);
     const height = Math.max(10, process.stdout.rows || 30);
     const bodyHeight = height - 4;
@@ -1131,6 +1137,30 @@ class App {
     return lines;
   }
 
+  private previewBase(b: BranchInfo): string | null {
+    if (!b.local || !this.repo.flow) return null;
+    if (b.type === 'hotfix') return this.repo.flow.master;
+    if (b.type === 'feature' || b.type === 'bugfix' || b.type === 'release') return this.repo.flow.develop;
+    return null;
+  }
+
+  private ensurePreview(): void {
+    if (this.busy || this.overlay.kind !== 'none') return;
+    const b = this.selectedItem()?.branch;
+    const base = b ? this.previewBase(b) : null;
+    const name = b && base ? b.name : '';
+    if (name === this.previewFor) return;
+    this.previewFor = name;
+    this.preview = null;
+    if (!b || !base) return;
+    const root = this.repo.root;
+    void listBranchCommits(this.repo, b.name, base).then((lines) => {
+      if (this.previewFor !== name || this.repo.root !== root) return;
+      this.preview = { name, base, lines };
+      this.render();
+    });
+  }
+
   private detailLines(item: Item | undefined, width: number): string[] {
     if (!item) return ['Select a branch.'];
     if (item.init) {
@@ -1168,9 +1198,12 @@ class App {
         `local: ${b.local ? 'yes' : 'no'}   remote: ${b.remote ? 'yes' : 'no'}${b.current ? '   current: yes' : ''}`,
         `upstream: ${b.upstream || '-'}`,
         `ahead: ${b.ahead}   behind: ${b.behind}`,
-        '',
-        'enter: actions',
       ];
+      if (this.preview && this.preview.name === b.name && this.preview.lines.length) {
+        lines.push('', `commits vs ${this.preview.base}:`);
+        for (const commit of this.preview.lines) lines.push(`  ${commit}`);
+      }
+      lines.push('', 'enter: actions');
       if (b.type !== 'root') {
         lines.push('c: checkout  f: finish  r: rebase');
         lines.push('p: publish  d: delete  t: track');
