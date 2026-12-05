@@ -1080,9 +1080,10 @@ class App {
     }
 
     const detail = this.detailLines(selected, rightWidth);
+    const start = scrollWindow(selected ? items.indexOf(selected) : 0, items.length, height);
     const lines: string[] = [];
     for (let i = 0; i < height; i++) {
-      const entry = left[i];
+      const entry = left[start + i];
       const leftLine = fit(entry?.text ?? '', leftWidth);
       const styled = entry?.selected ? reverse(leftLine, this.color) : leftLine;
       const rightRaw = detail[i] ?? '';
@@ -1097,7 +1098,8 @@ class App {
     const nameWidth = Math.max(20, Math.floor(width * 0.45));
     const detailWidth = Math.max(5, width - nameWidth - 3);
     const lines: string[] = [];
-    for (const item of items) {
+    const start = scrollWindow(this.index, items.length, height);
+    for (const item of items.slice(start, start + height)) {
       if (item.header) continue;
       const tag = item.tag;
       const marker = item === selected ? '> ' : '  ';
@@ -1107,7 +1109,6 @@ class App {
         : '';
       const styled = item === selected ? reverse(fit(name, nameWidth), this.color) : fit(name, nameWidth);
       lines.push(`${styled} | ${fit(detail, detailWidth)}`);
-      if (lines.length >= height) break;
     }
     if (lines.length === 0) lines.push('No tags.');
     return lines;
@@ -1237,7 +1238,7 @@ class App {
         ? filterMenu(overlay.items, overlay.filter)
         : filterStrings(overlay.items, overlay.filter);
       const max = Math.max(1, height - 5);
-      const start = Math.max(0, Math.min(overlay.index - Math.floor(max / 2), Math.max(0, items.length - max)));
+      const start = scrollWindow(overlay.index, items.length, max);
       const visible = items.slice(start, start + max);
       const lines = [title(overlay.title), dim(`filter: ${overlay.filter || '(type to filter)'}`, this.color), ''];
       if (visible.length === 0) lines.push('  no matches');
@@ -1270,6 +1271,10 @@ class App {
     }
     return [fit(truncate(first, width), width), fit(truncate(second, width), width)];
   }
+}
+
+export function scrollWindow(index: number, total: number, height: number): number {
+  return Math.max(0, Math.min(index - Math.floor(height / 2), Math.max(0, total - height)));
 }
 
 export function composeFrame(header: string, body: string[], footer: string[], log: string, width: number, height: number): string[] {

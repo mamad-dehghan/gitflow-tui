@@ -18,7 +18,7 @@ import {
   trackFlow,
 } from '../src/core.ts';
 import { installZed } from '../src/zed.ts';
-import { composeFrame } from '../src/tui.ts';
+import { composeFrame, scrollWindow } from '../src/tui.ts';
 import { commitAll, flowRepo, git, remote, tempDir, write } from './helpers.ts';
 
 test('openRepo rejects a directory that is not a Git repository', async () => {
@@ -158,4 +158,12 @@ test('composeFrame fills the terminal exactly', () => {
   }
   assert.match(lines[0], /header/);
   assert.match(lines[7], /log/);
+});
+
+test('scrollWindow keeps the selection visible', () => {
+  assert.equal(scrollWindow(0, 100, 10), 0);
+  assert.equal(scrollWindow(50, 100, 10), 45);
+  assert.equal(scrollWindow(99, 100, 10), 90);
+  assert.equal(scrollWindow(3, 5, 10), 0);
+  assert.equal(scrollWindow(0, 0, 10), 0);
 });
