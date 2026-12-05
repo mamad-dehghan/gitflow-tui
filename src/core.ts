@@ -410,6 +410,53 @@ export async function stashPop(repo: Repo, opts: FlowOptions = {}): Promise<void
   if (result.code !== 0) throw flowError('Could not pop stash.', result, ['stash', 'pop']);
 }
 
+export type ConflictState = { kind: 'merge' | 'rebase'; files: string[] };
+
+export async function conflictState(repo: Repo): Promise<ConflictState | null> {
+  const gitPath = async (name: string): Promise<string> => {
+    const result = await runGit(['rev-parse', '--git-path', name], { cwd: repo.root });
+    return path.resolve(repo.root, result.stdout.trim());
+  };
+  const kind = existsSync(await gitPath('MERGE_HEAD'))
+    ? 'merge'
+    : existsSync(await gitPath('rebase-merge')) || existsSync(await gitPath('rebase-apply'))
+      ? 'rebase'
+      : null;
+  if (!kind) return null;
+  const files = await runGit(['diff', '--name-only', '--diff-filter=U'], { cwd: repo.root });
+  return { kind, files: files.stdout.split(/\r?\n/).filter(Boolean) };
+}
+
+export async function continueConflict(repo: Repo, kind: ConflictState['kind'], opts: FlowOptions = {}): Promise<void> {
+  const unmerged = await runGit(['diff', '--name-only', '--diff-filter=U'], { cwd: repo.root });
+  if (unmerged.code !== 0) throw flowError('Could not read conflict state.', unmerged, ['diff', '--name-only', '--diff-filter=U']);
+  const files = unmerged.stdout.split(/\r?\n/).filter(Boolean);
+  const unresolved: string[] = [];
+  for (const file of files) {
+    const full = path.join(repo.root, file);
+    if (!existsSync(full)) continue;
+    const text = readFileSync(full, 'utf8');
+    // shortcut: standard conflict markers only; exotic merge drivers may need manual staging.
+    if (/^<{7}( |$)/m.test(text) && /^>{7}( |$)/m.test(text)) unresolved.push(file);
+  }
+  if (unresolved.length) {
+    throw new Error(`Unresolved conflicts: ${unresolved.join(', ')}. Resolve them in your editor first.`);
+  }
+  if (files.length) {
+    const add = await runGit(['add', '--', ...files], { cwd: repo.root, onLine: opts.onLine, debug: opts.debug });
+    if (add.code !== 0) throw flowError('Could not stage resolved files.', add, ['add', '--', ...files]);
+  }
+  const args = kind === 'merge' ? ['commit', '--no-edit'] : ['rebase', '--continue'];
+  const result = await runGit(args, { cwd: repo.root, onLine: opts.onLine, debug: opts.debug, env: { GIT_EDITOR: 'true' } });
+  if (result.code !== 0) throw flowError(`Could not continue the ${kind}.`, result, args);
+}
+
+export async function abortConflict(repo: Repo, kind: ConflictState['kind'], opts: FlowOptions = {}): Promise<void> {
+  const args = kind === 'merge' ? ['merge', '--abort'] : ['rebase', '--abort'];
+  const result = await runGit(args, { cwd: repo.root, onLine: opts.onLine, debug: opts.debug });
+  if (result.code !== 0) throw flowError(`Could not abort the ${kind}.`, result, args);
+}
+
 export type FlowOptions = {
   base?: string;
   title?: string;

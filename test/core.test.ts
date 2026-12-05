@@ -3,6 +3,9 @@ import { readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  abortConflict,
+  conflictState,
+  continueConflict,
   createTag,
   deleteFlow,
   deleteRemoteTag,
@@ -24,7 +27,7 @@ import {
 } from '../src/core.ts';
 import { installZed } from '../src/zed.ts';
 import { composeFrame, scrollWindow } from '../src/tui.ts';
-import { commitAll, flowRepo, git, remote, tempDir, write } from './helpers.ts';
+import { commitAll, flowRepo, git, remote, repo, tempDir, write } from './helpers.ts';
 
 test('openRepo rejects a directory that is not a Git repository', async () => {
   await assert.rejects(() => openRepo(tempDir()), /Not a Git repository/);
@@ -152,6 +155,65 @@ test('listBranchCommits shows commits ahead of the base branch', async () => {
   assert.match(commits[0], /second change/);
   assert.match(commits[1], /first change/);
   assert.deepEqual(await listBranchCommits(current, 'feature/preview', 'feature/preview'), []);
+});
+
+test('conflictState detects a merge conflict; abort and continue work', async () => {
+  const dir = repo();
+  const main = git(dir, 'branch', '--show-current').trim();
+  write(dir, 'file.txt', 'base\n');
+  commitAll(dir, 'base');
+  git(dir, 'checkout', '-q', '-b', 'other');
+  write(dir, 'file.txt', 'other\n');
+  commitAll(dir, 'other');
+  git(dir, 'checkout', '-q', main);
+  write(dir, 'file.txt', 'main\n');
+  commitAll(dir, 'main change');
+  const current = await openRepo(dir);
+
+  assert.throws(() => git(dir, 'merge', 'other'));
+  const state = await conflictState(current);
+  assert.equal(state?.kind, 'merge');
+  assert.deepEqual(state?.files, ['file.txt']);
+
+  await assert.rejects(() => continueConflict(current, 'merge'), /Unresolved conflicts/);
+  await abortConflict(current, 'merge');
+  assert.equal(await conflictState(current), null);
+
+  assert.throws(() => git(dir, 'merge', 'other'));
+  write(dir, 'file.txt', 'resolved\n');
+  await continueConflict(current, 'merge');
+  assert.equal(await conflictState(current), null);
+  assert.match(git(dir, 'log', '--oneline', '-1'), /Merge/);
+});
+
+test('conflictState detects a rebase conflict; abort and continue work', async () => {
+  const dir = repo();
+  const main = git(dir, 'branch', '--show-current').trim();
+  write(dir, 'file.txt', 'base\n');
+  commitAll(dir, 'base');
+  git(dir, 'checkout', '-q', '-b', 'feature');
+  write(dir, 'file.txt', 'feature\n');
+  commitAll(dir, 'feature change');
+  git(dir, 'checkout', '-q', main);
+  write(dir, 'file.txt', 'main\n');
+  commitAll(dir, 'main change');
+  git(dir, 'checkout', '-q', 'feature');
+  const current = await openRepo(dir);
+
+  assert.throws(() => git(dir, 'rebase', main));
+  const state = await conflictState(current);
+  assert.equal(state?.kind, 'rebase');
+  assert.deepEqual(state?.files, ['file.txt']);
+
+  await abortConflict(current, 'rebase');
+  assert.equal(await conflictState(current), null);
+  assert.equal(git(dir, 'branch', '--show-current').trim(), 'feature');
+
+  assert.throws(() => git(dir, 'rebase', main));
+  write(dir, 'file.txt', 'resolved\n');
+  await continueConflict(current, 'rebase');
+  assert.equal(await conflictState(current), null);
+  assert.match(git(dir, 'log', '--oneline', '-1'), /feature change/);
 });
 
 test('support branches can start from a tag and be deleted by short name', async () => {

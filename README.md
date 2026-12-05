@@ -83,6 +83,7 @@ Release and hotfix finish ask for a tag message.
 - Root branch checkout and sync
 - Dirty-tree indicator in the header; stash / pop from the command menu (`/`)
 - Commit preview in the detail pane: commits the selected branch has ahead of its base
+- Merge/rebase conflict detection with continue / abort from the command menu
 - Fetch, push all tags, push one tag, delete local/remote tags, create annotated tags
 - Nested branch names (`feature/a/b`) and remote-only branches
 - Multiple repositories in one workspace (`R`)
@@ -190,8 +191,9 @@ Useful flags: `--repo/-C`, `--base`, `--force`, `--remote`, `--keep`, `--keep-re
 - Network operations run with `GIT_TERMINAL_PROMPT=0` so they cannot hang invisibly.
   If a push needs credentials, configure SSH or a credential helper, or run the push
   once in a terminal.
-- Merge conflicts are shown as errors. Resolve them in your editor, then continue or
-  abort the merge/rebase yourself.
+- Merge/rebase conflicts are detected: the header and bottom line show the state, and the
+  command menu (`/`) offers continue / abort. Resolve the files in your editor first;
+  continue stages them and refuses while conflict markers remain.
 - English UI only for now.
 
 ## Troubleshooting

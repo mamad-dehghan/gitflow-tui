@@ -4,8 +4,11 @@ import process from 'node:process';
 import {
   FLOW_TYPES,
   GitError,
+  abortConflict,
   checkoutBranch,
   checkoutFlow,
+  conflictState,
+  continueConflict,
   createTag,
   deleteFlow,
   deleteRemoteFlow,
@@ -32,6 +35,7 @@ import {
   syncAll,
   trackFlow,
   type BranchInfo,
+  type ConflictState,
   type FlowOptions,
   type FlowType,
   type Repo,
@@ -83,6 +87,7 @@ class App {
   private tags: TagInfo[] = [];
   private pkgVersion = '';
   private dirty = false;
+  private conflict: ConflictState | null = null;
   private preview: { name: string; base: string; lines: string[] } | null = null;
   private previewFor = '';
   private tagsRemote = false;
@@ -200,6 +205,7 @@ class App {
     this.tags = await listTags(this.repo, { remote: this.tagsRemote });
     this.pkgVersion = readPackageVersion(this.repo.root);
     this.dirty = await isDirty(this.repo);
+    this.conflict = await conflictState(this.repo);
     this.previewFor = '';
     this.preview = null;
     const selectable = this.selectableItems();
@@ -934,6 +940,19 @@ class App {
   private openQuickMenu(): void {
     const current = this.selectedItem()?.branch;
     const items: MenuItem[] = [];
+    if (this.conflict) {
+      const kind = this.conflict.kind;
+      items.push({
+        label: `Continue ${kind}`,
+        run: () => this.confirm(`Continue ${kind}`, `Stage resolved files and continue the ${kind}?`, () =>
+          this.runAction(`Continue ${kind}`, () => continueConflict(this.repo, kind, this.flowOptions()))),
+      });
+      items.push({
+        label: `Abort ${kind}`,
+        run: () => this.confirm(`Abort ${kind}`, `Abort the ${kind} and restore the state before it started?`, () =>
+          this.runAction(`Abort ${kind}`, () => abortConflict(this.repo, kind, this.flowOptions()))),
+      });
+    }
     if (!this.repo.initialized) {
       items.push({ label: 'Initialize Git Flow', run: () => this.openInitMenu() });
     } else {
@@ -1062,7 +1081,10 @@ class App {
     const header = this.headerLine(width);
     const body = this.overlay.kind === 'none' ? this.tabScreen(width, bodyHeight) : this.overlayScreen(width, bodyHeight);
     const footer = this.footerLines(width);
-    const lines = composeFrame(header, body, footer, this.logTail(width), width, height);
+    const tail = this.conflict
+      ? truncate(`CONFLICT (${this.conflict.kind}): ${this.conflict.files.join(', ') || 'all resolved'} - / to continue or abort`, width)
+      : this.logTail(width);
+    const lines = composeFrame(header, body, footer, tail, width, height);
     process.stdout.write(`${ESC}H${lines.map((line) => `${line}${ESC}K`).join('\r\n')}`);
   }
 
@@ -1076,6 +1098,7 @@ class App {
     let text = ` GIT FLOW  ${name} (${this.repo.currentBranch})  ${flow}`;
     if (this.pkgVersion) text += `  v${this.pkgVersion}`;
     if (this.dirty) text += '  dirty';
+    if (this.conflict) text += this.conflict.kind === 'merge' ? '  MERGING' : '  REBASING';
     if (this.busy) text += `  [${SPINNER[this.spinnerIndex]} ${this.busy}]`;
     return this.color ? `${ESC}1m${fit(text, width)}${ESC}0m` : fit(text, width);
   }
