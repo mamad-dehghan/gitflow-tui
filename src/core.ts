@@ -808,14 +808,18 @@ async function updateChangelog(repo: Repo, name: string, opts: FlowOptions): Pro
   const mm = String(date.getMonth() + 1).padStart(2, '0');
   const dd = String(date.getDate()).padStart(2, '0');
   let changed = false;
-  const lines = text.split('\n').map((line) => {
-    if (!/\[unreleased\]/i.test(line)) return line;
+  const eol = text.includes('\r\n') ? '\r' : '';
+  const lines = text.split('\n').flatMap((line) => {
+    if (!/\[unreleased\]/i.test(line)) return [line];
     changed = true;
-    return line
+    const renamed = line
       .replace(/\[unreleased\]/i, `[${name}]`)
       .replace(/\byyyy\b/gi, yyyy)
       .replace(/\bmm\b/gi, mm)
       .replace(/\bdd\b/gi, dd);
+    // shortcut: heading-style changelogs only; link-reference definitions get no fresh [Unreleased] link.
+    if (!/^\s*#/.test(line)) return [renamed];
+    return [`${line.slice(0, line.indexOf('['))}[Unreleased]${eol}`, eol, renamed];
   });
   if (!changed) return;
   writeFileSync(file, lines.join('\n'));

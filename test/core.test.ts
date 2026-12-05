@@ -60,7 +60,7 @@ test('init creates master/develop and feature start/finish works', async () => {
 test('release start bumps package.json and finish tags plus updates changelog', async () => {
   const dir = flowRepo();
   write(dir, 'package.json', JSON.stringify({ name: 'demo', version: '0.1.0' }, null, 2) + '\n');
-  write(dir, 'CHANGELOG.md', '# Changelog\n\n## [Unreleased] - yyyy-mm-dd\n\n- things\n');
+  write(dir, 'CHANGELOG.md', '# Changelog\n\n## [Unreleased] - yyyy-mm-dd\n\n- things\n\n[Unreleased]: https://example.com/compare\n');
   commitAll(dir, 'add metadata');
 
   let current = await openRepo(dir);
@@ -71,7 +71,11 @@ test('release start bumps package.json and finish tags plus updates changelog', 
   current = await openRepo(dir);
   await finishFlow(current, 'release', 'release/1.0.0', { message: 'Release 1.0.0', tagName: '1.0.0' });
   assert.equal(git(dir, 'tag', '--list', '1.0.0').trim(), '1.0.0');
-  assert.match(readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'), /## \[1\.0\.0\] - \d{4}-\d{2}-\d{2}/);
+  const changelog = readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8');
+  assert.match(changelog, /## \[1\.0\.0\] - \d{4}-\d{2}-\d{2}/);
+  assert.match(changelog, /## \[Unreleased\]\r?\n\r?\n## \[1\.0\.0\]/);
+  assert.match(changelog, /\[1\.0\.0\]: https:\/\/example\.com\/compare/);
+  assert.equal(changelog.match(/## \[Unreleased\]/g)?.length, 1);
   assert.equal(git(dir, 'branch', '--list', 'release/1.0.0').trim(), '');
   assert.equal(git(dir, 'branch', '--show-current').trim(), 'develop');
 });

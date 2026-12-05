@@ -89,7 +89,8 @@ Release and hotfix finish ask for a tag message.
 - Nested branch names (`feature/a/b`) and remote-only branches
 - Multiple repositories in one workspace (`R`)
 - Automatic `package.json` version bump on release/hotfix start
-- Automatic `CHANGELOG.md` `[Unreleased]` replacement on release/hotfix finish
+- Automatic `CHANGELOG.md` `[Unreleased]` replacement on release/hotfix finish, with a
+  fresh `[Unreleased]` section restored for the next cycle
 - Streaming log, `--debug` shows every git command
 
 ## Zed IDE
