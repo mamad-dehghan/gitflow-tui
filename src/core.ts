@@ -498,6 +498,11 @@ export async function initFlow(repo: Repo, opts: FlowOptions & { defaults?: bool
   if (result.code !== 0) throw flowError('Git Flow initialization failed.', result, args);
 }
 
+export async function setFlowConfig(repo: Repo, key: string, value: string, opts: FlowOptions = {}): Promise<void> {
+  const result = await runGit(['config', '--local', key, value], { cwd: repo.root, onLine: opts.onLine, debug: opts.debug });
+  if (result.code !== 0) throw flowError(`Could not set ${key}.`, result, ['config', '--local', key, value]);
+}
+
 export async function startFlow(repo: Repo, type: FlowType, rawName: string, opts: FlowOptions = {}): Promise<void> {
   const name = branchName(repo, type, await validateBranchName(repo, rawName));
   const args = [type, 'start', name];

@@ -29,12 +29,14 @@ import {
   readPackageVersion,
   rebaseFlow,
   scanRepos,
+  setFlowConfig,
   startFlow,
   stashPop,
   stashPush,
   syncAll,
   trackFlow,
   updateBranch,
+  validateBranchName,
   type BranchInfo,
   type ConflictState,
   type FlowOptions,
@@ -800,6 +802,39 @@ class App {
     ]);
   }
 
+  private openConfigEditor(): void {
+    const flow = this.repo.flow;
+    if (!flow) {
+      this.openInitMenu();
+      return;
+    }
+    const items: MenuItem[] = [
+      { label: 'Production branch', hint: flow.master, run: () => this.editConfig('gitflow.branch.master', flow.master, true) },
+      { label: 'Development branch', hint: flow.develop, run: () => this.editConfig('gitflow.branch.develop', flow.develop, true) },
+      ...FLOW_TYPES.map((type) => ({
+        label: `${type} prefix`,
+        hint: flow.prefix[type],
+        run: () => this.editConfig(`gitflow.prefix.${type}`, flow.prefix[type], false),
+      })),
+      { label: 'Version tag prefix', hint: flow.tagPrefix || '(none)', run: () => this.editConfig('gitflow.prefix.versiontag', flow.tagPrefix, false) },
+    ];
+    this.openMenu('Git Flow config', items);
+  }
+
+  private editConfig(key: string, current: string, isBranch: boolean): void {
+    this.overlay = {
+      kind: 'prompt',
+      title: key,
+      hint: 'New value',
+      value: current,
+      submit: async (value) => {
+        const clean = isBranch ? await validateBranchName(this.repo, value) : value.trim();
+        await this.runAction(`Set ${key}`, () => setFlowConfig(this.repo, key, clean, this.flowOptions()));
+      },
+    };
+    this.render();
+  }
+
   private openNewPicker(): void {
     if (!this.repo.initialized) {
       this.openInitMenu();
@@ -976,6 +1011,7 @@ class App {
       if (current && current.local && current.type !== 'root' && current.type !== 'support') {
         items.push({ label: `Finish ${current.name}`, run: () => this.openFinish(current) });
       }
+      items.push({ label: 'Git Flow config', run: () => this.openConfigEditor() });
     }
     items.push({ label: 'Fetch from remote', run: () => this.runAction('Fetch', () => fetchAll(this.repo, this.flowOptions())) });
     items.push({ label: 'Sync root branches', run: () => this.runAction('Sync root branches', () => syncAll(this.repo, this.flowOptions())) });

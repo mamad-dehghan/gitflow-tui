@@ -85,6 +85,8 @@ Release and hotfix finish ask for a tag message.
 - Dirty-tree indicator in the header; stash / pop from the command menu (`/`)
 - Commit preview in the detail pane: commits the selected branch has ahead of its base
 - Merge/rebase conflict detection with continue / abort from the command menu
+- Git Flow config editor (command menu): production/development branch names, branch
+  prefixes, and version tag prefix, written to local git config
 - Fetch, push all tags, push one tag, delete local/remote tags, create annotated tags
 - Nested branch names (`feature/a/b`) and remote-only branches
 - Multiple repositories in one workspace (`R`)

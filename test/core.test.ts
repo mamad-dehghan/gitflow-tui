@@ -20,6 +20,7 @@ import {
   pushBranch,
   pushTag,
   scanRepos,
+  setFlowConfig,
   startFlow,
   stashPop,
   stashPush,
@@ -155,6 +156,23 @@ test('updateBranch fast-forwards a published branch and refuses divergence', asy
   git(dir, 'checkout', '-q', 'develop');
   current = await openRepo(dir);
   await assert.rejects(() => updateBranch(current, 'feature/upd'), /diverged/);
+});
+
+test('setFlowConfig updates git-flow configuration read back by openRepo', async () => {
+  const dir = flowRepo();
+  let current = await openRepo(dir);
+  assert.equal(current.flow?.prefix.feature, 'feature/');
+
+  await setFlowConfig(current, 'gitflow.prefix.feature', 'feat/');
+  current = await openRepo(dir);
+  assert.equal(current.flow?.prefix.feature, 'feat/');
+
+  await setFlowConfig(current, 'gitflow.prefix.versiontag', 'v');
+  current = await openRepo(dir);
+  assert.equal(current.flow?.tagPrefix, 'v');
+
+  await startFlow(current, 'feature', 'custom');
+  assert.equal(git(dir, 'branch', '--show-current').trim(), 'feat/custom');
 });
 
 test('isDirty detects changes and stash push/pop round-trips them', async () => {
