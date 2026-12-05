@@ -254,6 +254,10 @@ class App {
       this.openQuickMenu();
       return;
     }
+    if (key.ctrl && key.name === 'f') {
+      this.openBranchFinder();
+      return;
+    }
     if (str === '?') {
       this.overlay = { kind: 'help' };
       this.render();
@@ -922,6 +926,15 @@ class App {
     this.render();
   }
 
+  private openBranchFinder(): void {
+    const names = this.branches.map((b) => b.name);
+    if (names.length === 0) return;
+    this.openPicker('Find branch', names, (name) => {
+      if (this.tab !== 'branches') this.switchTab('branches');
+      this.selectBranchByName(name);
+    });
+  }
+
   private openRepoPicker(): void {
     const repos = scanRepos(this.workspaceRoot).filter((repo) => repo !== this.cwd);
     if (repos.length === 0) {
@@ -967,6 +980,7 @@ class App {
       items.push({ label: 'Stash changes', run: () => this.runAction('Stash changes', () => stashPush(this.repo, this.flowOptions())) });
     }
     items.push({ label: 'Pop stash', run: () => this.runAction('Pop stash', () => stashPop(this.repo, this.flowOptions())) });
+    items.push({ label: 'Find branch', hint: 'ctrl-f', run: () => this.openBranchFinder() });
     items.push({ label: 'Show versions', run: () => this.switchTab('versions') });
     items.push({ label: 'Switch repository', run: () => this.openRepoPicker() });
     items.push({ label: 'Refresh', run: () => this.runAction('Refresh', async () => {}) });
@@ -1250,6 +1264,7 @@ class App {
         'c f r p d t  checkout / finish / rebase / publish / delete / track',
         'v            switch between branches and versions',
         '/            command menu',
+        'ctrl-f       find branch (type to filter)',
         'F S          fetch / sync root branches',
         'R            switch repository',
         'L            full log',

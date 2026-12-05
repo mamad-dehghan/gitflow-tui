@@ -64,6 +64,7 @@ npx gitflow-tui
 | `t` | Track remote branch |
 | `v` | Switch branches / versions |
 | `/` or `ctrl-p` | Command menu |
+| `ctrl-f` | Find branch by name (type to filter) |
 | `F` | Fetch |
 | `S` | Sync root branches |
 | `R` | Switch repository |
