@@ -1387,8 +1387,8 @@ class App {
     let first: string;
     let second: string;
     if (this.overlay.kind !== 'none') {
-      first = 'up/down move   enter select/confirm   escape cancel   ? help';
-      second = 'L log   q quit';
+      first = 'up/down move   enter select/confirm   escape cancel';
+      second = 'ctrl-c quit';
     } else if (this.tab === 'versions') {
       first = 'enter actions   n new tag   p push tag   P push all tags   d delete tag';
       second = 'v branches   / commands   F fetch   S sync   R repo   L log   ? help   q quit';
