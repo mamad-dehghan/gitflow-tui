@@ -24,6 +24,7 @@ import {
   stashPop,
   stashPush,
   trackFlow,
+  updateBranch,
 } from '../src/core.ts';
 import { installZed } from '../src/zed.ts';
 import { composeFrame, scrollWindow } from '../src/tui.ts';
@@ -121,6 +122,35 @@ test('pushBranch updates an already published branch on the remote', async () =>
   current = await openRepo(dir);
   await pushBranch(current, 'feature/pub2');
   assert.match(git(bare, 'log', '--oneline', 'feature/pub2'), /more work/);
+});
+
+test('updateBranch fast-forwards a published branch and refuses divergence', async () => {
+  const dir = flowRepo();
+  remote(dir);
+  let current = await openRepo(dir);
+  await startFlow(current, 'feature', 'upd');
+  write(dir, 'file.txt', 'one\n');
+  commitAll(dir, 'one');
+  await publishFlow(current, 'feature', 'feature/upd');
+
+  git(dir, 'reset', '--hard', 'HEAD~1');
+  current = await openRepo(dir);
+  await updateBranch(current, 'feature/upd');
+  assert.match(git(dir, 'log', '--oneline', '-1'), /one/);
+
+  git(dir, 'reset', '--hard', 'HEAD~1');
+  git(dir, 'checkout', '-q', 'develop');
+  current = await openRepo(dir);
+  await updateBranch(current, 'feature/upd');
+  assert.match(git(dir, 'log', '--oneline', '-1', 'feature/upd'), /one/);
+
+  git(dir, 'checkout', '-q', 'feature/upd');
+  git(dir, 'reset', '--hard', 'HEAD~1');
+  write(dir, 'file.txt', 'local only\n');
+  commitAll(dir, 'local only');
+  git(dir, 'checkout', '-q', 'develop');
+  current = await openRepo(dir);
+  await assert.rejects(() => updateBranch(current, 'feature/upd'), /diverged/);
 });
 
 test('isDirty detects changes and stash push/pop round-trips them', async () => {

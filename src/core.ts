@@ -704,6 +704,25 @@ export async function syncAll(repo: Repo, opts: FlowOptions = {}): Promise<void>
   }
 }
 
+export async function updateBranch(repo: Repo, name: string, opts: FlowOptions = {}): Promise<void> {
+  await ensureClean(repo, opts.onLine);
+  const remote = defaultRemote(repo);
+  if (!remote) throw new Error('No Git remote is configured.');
+  await fetchAll(repo, opts);
+  const target = `${remote}/${name}`;
+  const exists = await runGit(['rev-parse', '--verify', '--quiet', `refs/remotes/${target}`], { cwd: repo.root });
+  if (exists.code !== 0) throw new Error(`No remote branch ${target}.`);
+  if (repo.currentBranch === name) {
+    const merge = await runGit(['merge', '--ff-only', target], { cwd: repo.root, onLine: opts.onLine, debug: opts.debug });
+    if (merge.code !== 0) throw flowError(`Could not fast-forward ${name}.`, merge, ['merge', '--ff-only', target]);
+    return;
+  }
+  const ancestor = await runGit(['merge-base', '--is-ancestor', name, target], { cwd: repo.root });
+  if (ancestor.code !== 0) throw new Error(`Cannot fast-forward ${name}: it has diverged from ${target}.`);
+  const move = await runGit(['branch', '-f', name, target], { cwd: repo.root, onLine: opts.onLine, debug: opts.debug });
+  if (move.code !== 0) throw flowError(`Could not update ${name}.`, move, ['branch', '-f', name, target]);
+}
+
 export async function createTag(repo: Repo, name: string, message: string, opts: FlowOptions = {}): Promise<void> {
   const check = await runGit(['check-ref-format', `refs/tags/${name}`], { cwd: repo.root });
   if (check.code !== 0) throw new GitError(`Invalid tag name: ${name}`, check);

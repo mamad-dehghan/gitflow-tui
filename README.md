@@ -81,7 +81,7 @@ Release and hotfix finish ask for a tag message.
 - Init Git Flow with defaults, or run `git flow init` interactively
 - Feature, bugfix, release, hotfix: start, finish, checkout, delete, rebase, publish, push, track
 - Support: start (from a tag), checkout, delete, rebase, publish, push
-- Root branch checkout and sync
+- Root branch checkout and sync; fast-forward update for any published branch
 - Dirty-tree indicator in the header; stash / pop from the command menu (`/`)
 - Commit preview in the detail pane: commits the selected branch has ahead of its base
 - Merge/rebase conflict detection with continue / abort from the command menu

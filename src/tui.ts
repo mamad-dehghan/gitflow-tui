@@ -34,6 +34,7 @@ import {
   stashPush,
   syncAll,
   trackFlow,
+  updateBranch,
   type BranchInfo,
   type ConflictState,
   type FlowOptions,
@@ -610,6 +611,7 @@ class App {
       }
       if (branch.local && branch.remote) {
         items.push({ label: `Push ${branch.name}`, run: () => this.runAction(`Push ${branch.name}`, () => pushBranch(this.repo, branch.name, this.flowOptions())) });
+        items.push({ label: `Update ${branch.name} (fast-forward)`, run: () => this.runAction(`Update ${branch.name}`, () => updateBranch(this.repo, branch.name, this.flowOptions())) });
       }
       items.push({ label: `Delete ${branch.name}`, run: () => this.openDelete(branch) });
     } else {
@@ -627,6 +629,7 @@ class App {
       }
       if (branch.local && branch.remote) {
         items.push({ label: `Push ${branch.name}`, run: () => this.runAction(`Push ${branch.name}`, () => pushBranch(this.repo, branch.name, this.flowOptions())) });
+        items.push({ label: `Update ${branch.name} (fast-forward)`, run: () => this.runAction(`Update ${branch.name}`, () => updateBranch(this.repo, branch.name, this.flowOptions())) });
       }
       if (!branch.local && branch.remote && ['feature', 'bugfix', 'release'].includes(branch.type)) {
         items.push({
